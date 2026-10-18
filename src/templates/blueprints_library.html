@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 {{template "head"}}
-    <link rel="stylesheet" href="/static/blueprints.css">
+    <link rel="stylesheet" href="{{static "blueprints.css"}}">
 </head>
 <body>
 
@@ -65,8 +65,8 @@
     </div>
 </main>
 
-<script src="/static/table-filter.js"></script>
-{{if eq .Scope "all"}}<script src="/static/blueprint-request.js"></script>{{end}}
+<script src="{{static "table-filter.js"}}"></script>
+{{if eq .Scope "all"}}<script src="{{static "blueprint-request.js"}}"></script>{{end}}
 
 {{template "footer"}}
 </body>
