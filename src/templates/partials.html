@@ -13,7 +13,6 @@
 <header class="banner">
     <div class="banner-inner">
         <a class="brand" href="/">QS Industry Project</a>
-        <span class="banner-tagline">Powered by MWHI Servers</span>
         <nav>
             <a href="/"{{if eq . "home"}} class="active"{{end}}>Home</a>
             <a href="/blueprints"{{if eq . "blueprints"}} class="active"{{end}}>Blueprints</a>
@@ -23,6 +22,15 @@
         </nav>
     </div>
 </header>
+{{end}}
+
+{{/* footer is the slim bar at the bottom of every page: the credit on the
+     left, the EVE Online trademark notice on the right. */}}
+{{define "footer"}}
+<footer class="site-footer">
+    <span>Powered by Meadow-Works Servers</span>
+    <span class="site-footer-legal">EVE Online and all related marks are trademarks of Fenris Creations. Meadow-Works is not affiliated with or endorsed by Fenris Creations.</span>
+</footer>
 {{end}}
 
 {{/* blueprint-tabs switches between the Blueprints pages; its data is the
