@@ -12,32 +12,18 @@
         <h2>Confirm Order Fulfillment</h2>
     </div>
 
-    <div class="table-wrap">
-        <table>
-            <thead>
-                <tr><th class="num">Order ID</th><th>Item</th><th class="num">Quantity</th><th class="num">Price Per Item</th><th class="num">Price Total</th><th>Location</th><th>Contract To</th></tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td class="num muted">{{.InternalIdCounter}}</td>
-                    <td>{{.TypeName}}</td>
-                    <td class="num">{{commaInt .Quantity}}</td>
-                    <td class="num">{{commaFloat .PricePerUnit}} <span class="unit">ISK</span></td>
-                    <td class="num">{{commaFloat .Price}} <span class="unit">ISK</span></td>
-                    <td>{{.Location}}</td>
-                    <td>{{.ContractTo}}</td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
+    {{template "fill-order-summary" .}}
 
-    <div class="actions">
-        <form action="/fulfill-order/confirm" method="POST">
-            <input type="hidden" name="id" value="{{.InternalIdCounter}}">
+    <form class="card form" action="/fulfill-order/confirm" method="POST">
+        <input type="hidden" name="order-id" value="{{.Order.InternalIdCounter}}">
+        <input type="hidden" name="side" value="{{.Side}}">
+        {{template "fill-quantity-field" .}}
+
+        <div class="actions">
             <button class="btn btn-good" type="submit">Confirm Fulfillment</button>
-        </form>
-        <a class="btn btn-bad" href="/order-board">Cancel</a>
-    </div>
+            <a class="btn btn-bad" href="/order-board?side={{.Side}}">Cancel</a>
+        </div>
+    </form>
 </main>
 
 {{template "footer"}}

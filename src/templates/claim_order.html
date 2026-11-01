@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+{{template "head"}}
+</head>
+<body>
+
+{{template "header" "order-board"}}
+
+<main class="page">
+    <div class="page-head">
+        <h2>Claim Order</h2>
+    </div>
+
+    {{template "fill-order-summary" .}}
+
+    <form class="card form" action="/order-board/claim" method="POST">
+        <input type="hidden" name="order-id" value="{{.Order.InternalIdCounter}}">
+        <input type="hidden" name="side" value="{{.Side}}">
+        {{template "fill-quantity-field" .}}
+
+        <div class="actions">
+            <button class="btn btn-primary" type="submit">Claim Order</button>
+            <a class="btn btn-bad" href="/order-board?side={{.Side}}">Cancel</a>
+        </div>
+    </form>
+</main>
+
+{{template "footer"}}
+</body>
+</html>

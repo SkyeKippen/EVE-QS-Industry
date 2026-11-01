@@ -27,37 +27,10 @@
                 <tr>
                     <td class="num muted">{{.InternalIdCounter}}</td>
                     <td>{{.TypeName}}</td>
-                    <td class="num">{{commaInt .Quantity}}</td>
-                    <td class="num">{{commaFloat .PricePerUnit}} <span class="unit">ISK</span></td>
-                    <td class="num">{{commaFloat .Price}} <span class="unit">ISK</span></td>
+                    {{template "my-order-amounts" .}}
                     <td>{{.Location}}</td>
                     <td>{{.ContractTo}}</td>
-                    {{if .Fulfilled}}
-                    <td><span class="badge badge-pending">Pending Approval</span></td>
-                    <td class="row-action">
-                        <div class="actions row-buttons">
-                            <form action="/user-orders/verify-fulfillment" method="POST">
-                                <input type="hidden" name="order-id" value="{{.InternalIdCounter}}">
-                                <button type="submit" class="btn btn-good btn-sm">Confirm Fulfilled</button>
-                            </form>
-                            <form action="/user-orders/deny-fulfillment" method="POST">
-                                <input type="hidden" name="order-id" value="{{.InternalIdCounter}}">
-                                <button type="submit" class="btn btn-danger btn-sm">Deny Fulfillment</button>
-                            </form>
-                        </div>
-                    </td>
-                    {{else if .ClaimedBy}}
-                    <td><span class="badge badge-claimed" title="Claimed by {{.ClaimedBy}}">Claimed</span></td>
-                    <td class="row-action">
-                        <form action="/user-orders/force-unclaim" method="POST">
-                            <input type="hidden" name="order-id" value="{{.InternalIdCounter}}">
-                            <button type="submit" class="btn btn-danger btn-sm">Force-Unclaim</button>
-                        </form>
-                    </td>
-                    {{else}}
-                    <td><span class="badge badge-open">Open</span></td>
-                    <td class="row-action"><a class="btn btn-secondary btn-sm" href="/manage-order?id={{.InternalIdCounter}}">Manage Order</a></td>
-                    {{end}}
+                    {{template "my-order-status" .}}
                 </tr>
             {{else}}
                 <tr><td class="empty" colspan="9">You have no open buy orders.</td></tr>
@@ -77,36 +50,9 @@
                 <tr>
                     <td class="num muted">{{.InternalIdCounter}}</td>
                     <td>{{.TypeName}}</td>
-                    <td class="num">{{commaInt .Quantity}}</td>
-                    <td class="num">{{commaFloat .PricePerUnit}} <span class="unit">ISK</span></td>
-                    <td class="num">{{commaFloat .Price}} <span class="unit">ISK</span></td>
+                    {{template "my-order-amounts" .}}
                     <td>{{.Location}}</td>
-                    {{if .Fulfilled}}
-                    <td><span class="badge badge-pending">Pending Approval</span></td>
-                    <td class="row-action">
-                        <div class="actions row-buttons">
-                            <form action="/user-orders/verify-fulfillment" method="POST">
-                                <input type="hidden" name="order-id" value="{{.InternalIdCounter}}">
-                                <button type="submit" class="btn btn-good btn-sm">Confirm Fulfilled</button>
-                            </form>
-                            <form action="/user-orders/deny-fulfillment" method="POST">
-                                <input type="hidden" name="order-id" value="{{.InternalIdCounter}}">
-                                <button type="submit" class="btn btn-danger btn-sm">Deny Fulfillment</button>
-                            </form>
-                        </div>
-                    </td>
-                    {{else if .ClaimedBy}}
-                    <td><span class="badge badge-claimed" title="Claimed by {{.ClaimedBy}}">Claimed</span></td>
-                    <td class="row-action">
-                        <form action="/user-orders/force-unclaim" method="POST">
-                            <input type="hidden" name="order-id" value="{{.InternalIdCounter}}">
-                            <button type="submit" class="btn btn-danger btn-sm">Force-Unclaim</button>
-                        </form>
-                    </td>
-                    {{else}}
-                    <td><span class="badge badge-open">Open</span></td>
-                    <td class="row-action"><a class="btn btn-secondary btn-sm" href="/manage-order?id={{.InternalIdCounter}}">Manage Order</a></td>
-                    {{end}}
+                    {{template "my-order-status" .}}
                 </tr>
             {{else}}
                 <tr><td class="empty" colspan="8">You have no open sell orders.</td></tr>
@@ -150,3 +96,60 @@
 {{template "footer"}}
 </body>
 </html>
+
+{{/* my-order-amounts is the Quantity, Price Per Item and Price Total cells
+     of an open order on My Orders. Once some of it is claimed or fulfilled
+     they show what is left, in yellow. */}}
+{{define "my-order-amounts"}}
+                    {{if .IsPartlyTaken}}
+                    <td class="num partly-taken">{{commaInt .Remaining}} of {{commaInt .Quantity}}</td>
+                    {{else}}
+                    <td class="num">{{commaInt .Quantity}}</td>
+                    {{end}}
+                    <td class="num">{{commaFloat .PricePerUnit}} <span class="unit">ISK</span></td>
+                    {{if .IsPartlyTaken}}
+                    <td class="num partly-taken">{{commaFloat .RemainingPrice}} of {{commaFloat .Price}} <span class="unit">ISK</span></td>
+                    {{else}}
+                    <td class="num">{{commaFloat .Price}} <span class="unit">ISK</span></td>
+                    {{end}}
+{{end}}
+
+{{/* my-order-status is the Status and action cells of an open order on My
+     Orders: each fulfillment waiting for approval gets Confirm and Deny,
+     each claim gets Force-Unclaim, and an order with neither can be
+     managed. */}}
+{{define "my-order-status"}}
+                    <td>
+                        {{- if .PendingFills}}<span class="badge badge-pending">Pending Approval</span>{{end}}
+                        {{- if .Claims}}<span class="badge badge-claimed" title="Claimed by {{.ClaimerNames}}">Claimed</span>{{end}}
+                        {{- if gt .Remaining 0}}<span class="badge badge-open">Open</span>{{end -}}
+                    </td>
+                    <td class="row-action">
+                    {{range .PendingFills}}
+                        <div class="actions row-buttons fill-row">
+                            <span class="muted">{{commaInt .Quantity}} by {{.Character}}</span>
+                            <form action="/user-orders/verify-fulfillment" method="POST">
+                                <input type="hidden" name="fill-id" value="{{.Id}}">
+                                <button type="submit" class="btn btn-good btn-sm">Confirm Fulfilled</button>
+                            </form>
+                            <form action="/user-orders/deny-fulfillment" method="POST">
+                                <input type="hidden" name="fill-id" value="{{.Id}}">
+                                <button type="submit" class="btn btn-danger btn-sm">Deny Fulfillment</button>
+                            </form>
+                        </div>
+                    {{end}}
+                    {{range .Claims}}
+                        <div class="actions row-buttons fill-row">
+                            <span class="muted">{{commaInt .Quantity}} claimed by {{.Character}}</span>
+                            <form action="/user-orders/force-unclaim" method="POST">
+                                <input type="hidden" name="fill-id" value="{{.Id}}">
+                                <button type="submit" class="btn btn-danger btn-sm">Force-Unclaim</button>
+                            </form>
+                        </div>
+                    {{end}}
+                    {{if and (not .PendingFills) (not .Claims)}}
+                        <a class="btn btn-secondary btn-sm" href="/manage-order?id={{.InternalIdCounter}}">Manage Order</a>
+                    {{end}}
+                    </td>
+{{end}}
+

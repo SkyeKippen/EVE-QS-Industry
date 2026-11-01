@@ -114,3 +114,28 @@ func orderTotal(unitInput, totalInput, basis string, quantity int64) (float64, e
 	// The unit price has at most 2 decimals, so multiply whole cents.
 	return math.Round(unit*100) * float64(quantity) / 100, nil
 }
+
+// parsePercent turns a user-entered percentage such as "25" or "12.5" into
+// a number from 0 to 100 with at most one decimal place. The field is
+// labelled as a percentage, but a typed "%" is tolerated.
+func parsePercent(input string) (float64, error) {
+	s := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(input), "%"))
+	if s == "" {
+		return 0, errors.New("percentage is empty")
+	}
+	if strings.Trim(s, "0123456789.") != "" || strings.Count(s, ".") > 1 || s == "." {
+		return 0, errors.New("percentage is not a number")
+	}
+	value, ok := new(big.Rat).SetString(s)
+	if !ok {
+		return 0, errors.New("percentage is not a number")
+	}
+	if !new(big.Rat).Mul(value, big.NewRat(10, 1)).IsInt() {
+		return 0, errors.New("percentage can have at most 1 decimal place")
+	}
+	if value.Cmp(big.NewRat(100, 1)) > 0 {
+		return 0, errors.New("percentage cannot be more than 100")
+	}
+	pct, _ := value.Float64()
+	return pct, nil
+}

@@ -190,6 +190,7 @@ func main() {
 
 	http.HandleFunc("/fulfill-order/confirm", auth.RequireAuth(handleFulfillOrderConfirm))
 
+	http.HandleFunc("/claim-order", auth.RequireAuth(renderClaimOrder))
 	http.HandleFunc("/order-board/claim", auth.RequireAuth(handleClaimOrder))
 	http.HandleFunc("/order-board/unclaim", auth.RequireAuth(handleUnclaimOrder))
 	http.HandleFunc("/user-orders/force-unclaim", auth.RequireAuth(handleForceUnclaimOrder))
@@ -428,6 +429,11 @@ func renderOrderCreation(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error()+" (e.g. 40.34M, 1.5k, 8.5B or 8,138,285,000)", http.StatusBadRequest)
 		return
 	}
+	allowPartial, minFillPct, err := partialFillFromForm(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	orderLocation := strings.TrimSpace(r.PostFormValue("order-location"))
 	// Sell orders have no Contract To; the form hides it.
 	orderContractTo := ""
@@ -459,7 +465,7 @@ func renderOrderCreation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	orderId, err := db.ProcessOrderCreation(orderItem, orderIsBuyOrder, orderQuantity, orderPrice, orderLocation, orderContractTo, sess.CharacterName)
+	orderId, err := db.ProcessOrderCreation(orderItem, orderIsBuyOrder, orderQuantity, orderPrice, orderLocation, orderContractTo, sess.CharacterName, allowPartial, minFillPct)
 	if err != nil {
 		log.Println("Handling error in order creation process:", err)
 		suggestions, sugErr := db.SuggestItemNames(orderItem, 5)
@@ -484,65 +490,6 @@ func renderOrderCreation(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func renderFulfillOrder(w http.ResponseWriter, r *http.Request) {
-	idStr := r.URL.Query().Get("id")
-	if idStr == "" {
-		http.Error(w, "Missing InternalIdCounter parameter", http.StatusBadRequest)
-		return
-	}
-
-	orderId, err := strconv.Atoi(idStr)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	order, err := db.FetchOrderById(orderId)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	sess, _ := auth.CurrentSession(r)
-	if order.ClaimedBy != "" && order.ClaimedBy != sess.CharacterName {
-		http.Error(w, db.ErrOrderClaimed.Error(), http.StatusConflict)
-		return
-	}
-
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	err = tmpl.ExecuteTemplate(w, "fulfill_order.html", order)
-	if err != nil {
-		return
-	}
-}
-
-func handleFulfillOrderConfirm(w http.ResponseWriter, r *http.Request) {
-	idStr := r.PostFormValue("id")
-	orderId, err := strconv.Atoi(idStr)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	sess, _ := auth.CurrentSession(r)
-
-	err = db.MarkOrderFulfilled(orderId, sess.CharacterName)
-	if errors.Is(err, db.ErrOrderClaimed) {
-		http.Error(w, err.Error(), http.StatusConflict)
-		return
-	}
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	log.Println("Order Id", idStr, "marked as fulfilled by", sess.CharacterName)
-	go notifyOrderFulfilled(orderId, sess.CharacterName)
-
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	http.Redirect(w, r, "/order-board", http.StatusSeeOther)
-}
-
 func renderUserOrders(w http.ResponseWriter, r *http.Request) {
 	sess, loggedIn := auth.CurrentSession(r)
 
@@ -557,7 +504,7 @@ func renderUserOrders(w http.ResponseWriter, r *http.Request) {
 	var buyOrders, sellOrders, completedOrders []db.Order
 	for _, order := range orders {
 		switch {
-		case order.Completed:
+		case order.IsCompleted():
 			completedOrders = append(completedOrders, order)
 		case order.IsBuyOrder:
 			buyOrders = append(buyOrders, order)
@@ -620,6 +567,21 @@ func orderTotalFromForm(r *http.Request, quantity int64) (float64, error) {
 	return orderTotal(r.PostFormValue("order-price-unit"), r.PostFormValue("order-price-total"), r.PostFormValue("price-basis"), quantity)
 }
 
+// partialFillFromForm reads the "Allow Partial Fill" switch and minimum
+// fill percentage of the Create Order and Manage Order forms. The
+// percentage is required when partial fills are allowed and ignored
+// otherwise.
+func partialFillFromForm(r *http.Request) (bool, float64, error) {
+	if r.PostFormValue("order-allow-partial") == "" {
+		return false, 0, nil
+	}
+	pct, err := parsePercent(r.PostFormValue("order-min-fill-pct"))
+	if err != nil {
+		return false, 0, fmt.Errorf("minimum fill: %w (0 to 100, e.g. 25 or 12.5)", err)
+	}
+	return true, pct, nil
+}
+
 func renderSubmitOrderChanges(w http.ResponseWriter, r *http.Request) {
 	err := r.ParseForm()
 	if err != nil {
@@ -662,10 +624,16 @@ func renderSubmitOrderChanges(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Println("Got values from forums as:", orderQuantity, orderPrice, orderLocation, orderContractTo, "by", sess.CharacterName)
+	allowPartial, minFillPct, err := partialFillFromForm(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 
-	err = db.ProcessOrderModification(sess, orderInternalId, orderQuantity, orderPrice, orderLocation, orderContractTo)
-	if errors.Is(err, db.ErrOrderNotEditable) {
+	log.Println("Got values from forums as:", orderQuantity, orderPrice, orderLocation, orderContractTo, allowPartial, minFillPct, "by", sess.CharacterName)
+
+	err = db.ProcessOrderModification(sess, orderInternalId, orderQuantity, orderPrice, orderLocation, orderContractTo, allowPartial, minFillPct)
+	if errors.Is(err, db.ErrOrderNotEditable) || errors.Is(err, db.ErrQuantityBelowCompleted) {
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	}
@@ -704,68 +672,6 @@ func renderDeleteOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, "/user-orders", http.StatusSeeOther)
-}
-
-func handleVerifyFulfillment(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	idStr := r.PostFormValue("order-id")
-	orderId, err := strconv.Atoi(idStr)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	sess, _ := auth.CurrentSession(r)
-
-	err = db.VerifyFulfilledOrder(sess, orderId)
-	if errors.Is(err, db.ErrNotAwaitingVerification) {
-		http.Error(w, err.Error(), http.StatusForbidden)
-		return
-	}
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	log.Println("Order Id", idStr, "fulfillment verified by", sess.CharacterName)
-
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	http.Redirect(w, r, "/user-orders", http.StatusSeeOther)
-}
-
-func handleDenyFulfillment(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	idStr := r.PostFormValue("order-id")
-	orderId, err := strconv.Atoi(idStr)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	sess, _ := auth.CurrentSession(r)
-
-	err = db.DenyFulfilledOrder(sess, orderId)
-	if errors.Is(err, db.ErrNotAwaitingVerification) {
-		http.Error(w, err.Error(), http.StatusForbidden)
-		return
-	}
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	log.Println("Order Id", idStr, "fulfillment denied by", sess.CharacterName)
-
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	http.Redirect(w, r, "/user-orders", http.StatusSeeOther)
 }
 
@@ -810,14 +716,6 @@ func orderBoardURL(r *http.Request) string {
 	return "/order-board?side=buy"
 }
 
-func handleClaimOrder(w http.ResponseWriter, r *http.Request) {
-	handleClaimChange(w, r, "claimed", orderBoardURL(r), db.ClaimOrder)
-}
-
 func handleUnclaimOrder(w http.ResponseWriter, r *http.Request) {
 	handleClaimChange(w, r, "unclaimed", orderBoardURL(r), db.UnclaimOrder)
-}
-
-func handleForceUnclaimOrder(w http.ResponseWriter, r *http.Request) {
-	handleClaimChange(w, r, "force-unclaimed", "/user-orders", db.ForceUnclaimOrder)
 }

@@ -21,7 +21,7 @@ func TestOrderFulfilledNotification(t *testing.T) {
 		Location:          "Jita IV - Moon 4",
 		CreatedBy:         "Owner Pilot",
 	}
-	n := orderFulfilledNotification(order, 7, "Hauler Pilot")
+	n := orderFulfilledNotification(order, 7, "Hauler Pilot", 1500000)
 
 	if n.Event != notify.EventOrderFulfilled || n.UserID != 7 {
 		t.Errorf("event %q to user %d", n.Event, n.UserID)

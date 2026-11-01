@@ -37,7 +37,7 @@
 
     <form class="card form" action="/manage-order/submit-changes" method="POST" data-price-fields>
         <h3>Modify Order</h3>
-        <p class="muted">Item type cannot be changed.</p>
+        <p class="muted">Item type cannot be changed.{{if .CompletedQuantity}} {{commaInt .CompletedQuantity}} units are already fulfilled, so the quantity can't go below that; set it to {{commaInt .CompletedQuantity}} to close the rest of the order.{{end}}</p>
 
         <label for="order-quantity">Quantity</label>
         <input type="text" id="order-quantity" name="order-quantity" pattern="\s*[0-9][0-9,]*(\.[0-9]*)?\s*[kKmMbB]?\s*" title="Whole number, e.g. 100, 1,200 or 1.2k" value="{{commaInt .Quantity}}">
@@ -57,6 +57,8 @@
         <label for="order-contract-to">Contract To</label>
         <input type="text" id="order-contract-to" maxlength="50" name="order-contract-to" value="{{.ContractTo}}" required>
         {{end}}
+
+        {{template "partial-fill-fields" .}}
 
         <input type="hidden" name="order-id" value="{{.InternalIdCounter}}">
 

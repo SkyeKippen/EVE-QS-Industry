@@ -55,6 +55,8 @@
         <label for="order-contract-to" id="order-contract-to-label">Contract To</label>
         <input type="text" id="order-contract-to" name="order-contract-to" maxlength="50" placeholder="Character or Corporation" required>
 
+        {{template "partial-fill-fields"}}
+
         <div class="actions">
             <button class="btn btn-primary" type="submit">Create Order</button>
             <a class="btn btn-secondary" href="/order-board">Cancel</a>

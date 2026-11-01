@@ -27,31 +27,35 @@
                 <tr>
                     <td class="num muted">{{.InternalIdCounter}}</td>
                     <td>{{.TypeName}}</td>
+                    {{if .IsPartlyTaken}}
+                    <td class="num partly-taken" title="{{commaInt .Remaining}} of {{commaInt .Quantity}}">{{shortInt .Remaining}} of {{shortInt .Quantity}}</td>
+                    {{else}}
                     <td class="num" title="{{commaInt .Quantity}}">{{shortInt .Quantity}}</td>
+                    {{end}}
                     <td class="num" title="{{commaFloat .PricePerUnit}} ISK">{{shortNum .PricePerUnit}} <span class="unit">ISK</span></td>
+                    {{if .IsPartlyTaken}}
+                    <td class="num partly-taken" title="{{commaFloat .RemainingPrice}} of {{commaFloat .Price}} ISK">{{shortNum .RemainingPrice}} of {{shortNum .Price}} <span class="unit">ISK</span></td>
+                    {{else}}
                     <td class="num" title="{{commaFloat .Price}} ISK">{{shortNum .Price}} <span class="unit">ISK</span></td>
+                    {{end}}
                     <td>{{.Location}}</td>
                     <td>{{.ContractTo}}</td>
                     <td>{{.CreatedBy}}</td>
                     <td class="row-action">
                         <div class="actions row-buttons">
-                        {{if eq .ClaimedBy ""}}
-                            <a class="btn btn-secondary btn-sm" href="/fulfill-order?id={{.InternalIdCounter}}">Fulfill Order</a>
-                            <form action="/order-board/claim" method="POST">
-                                <input type="hidden" name="order-id" value="{{.InternalIdCounter}}">
-                                <input type="hidden" name="side" value="{{$.Side}}">
-                                <button type="submit" class="btn btn-secondary btn-sm">Claim Order</button>
-                            </form>
-                        {{else if eq .ClaimedBy $.CharacterName}}
+                        {{if .ClaimBy $.CharacterName}}
                             <a class="btn btn-secondary btn-sm" href="/fulfill-order?id={{.InternalIdCounter}}">Fulfill Order</a>
                             <form action="/order-board/unclaim" method="POST">
                                 <input type="hidden" name="order-id" value="{{.InternalIdCounter}}">
                                 <input type="hidden" name="side" value="{{$.Side}}">
                                 <button type="submit" class="btn btn-danger btn-sm">Unclaim Order</button>
                             </form>
+                        {{else if gt .Remaining 0}}
+                            <a class="btn btn-secondary btn-sm" href="/fulfill-order?id={{.InternalIdCounter}}">Fulfill Order</a>
+                            <a class="btn btn-secondary btn-sm" href="/claim-order?id={{.InternalIdCounter}}&amp;side={{$.Side}}">Claim Order</a>
                         {{else}}
-                            <button type="button" class="btn btn-secondary btn-sm" disabled title="Claimed by {{.ClaimedBy}}">Fulfill Order</button>
-                            <button type="button" class="btn btn-secondary btn-sm" disabled title="Claimed by {{.ClaimedBy}}">Claim Order</button>
+                            <button type="button" class="btn btn-secondary btn-sm" disabled title="Claimed by {{.ClaimerNames}}">Fulfill Order</button>
+                            <button type="button" class="btn btn-secondary btn-sm" disabled title="Claimed by {{.ClaimerNames}}">Claim Order</button>
                         {{end}}
                         </div>
                     </td>

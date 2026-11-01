@@ -277,9 +277,9 @@ func siteURL(path string) string {
 	return u.Scheme + "://" + u.Host + path
 }
 
-// notifyOrderFulfilled tells an order's owner that fulfilledBy marked it
-// fulfilled and it is waiting for them to confirm it.
-func notifyOrderFulfilled(orderId int, fulfilledBy string) {
+// notifyOrderFulfilled tells an order's owner that fulfilledBy marked
+// quantity units of it fulfilled and they are waiting for them to confirm.
+func notifyOrderFulfilled(orderId int, fulfilledBy string, quantity int) {
 	if !notify.Enabled() {
 		return
 	}
@@ -298,10 +298,21 @@ func notifyOrderFulfilled(orderId int, fulfilledBy string) {
 		}
 		return
 	}
-	notify.Send(orderFulfilledNotification(order, ownerID, fulfilledBy))
+	notify.Send(orderFulfilledNotification(order, ownerID, fulfilledBy, quantity))
 }
 
-func orderFulfilledNotification(order db.Order, ownerID int64, fulfilledBy string) notify.Notification {
+// orderFulfilledNotification describes a fulfillment of quantity units of
+// order. A part of an order is shown as "part of whole" in the title,
+// quantity and total price.
+func orderFulfilledNotification(order db.Order, ownerID int64, fulfilledBy string, quantity int) notify.Notification {
+	verb := "fulfilled"
+	qty := commaInt(order.Quantity)
+	total := commaPrice(order.Price) + " ISK"
+	if quantity < order.Quantity {
+		verb = "partly fulfilled"
+		qty = commaInt(quantity) + " of " + qty
+		total = commaPrice(order.PriceOf(quantity)) + " of " + total
+	}
 	side := "Sell"
 	if order.IsBuyOrder {
 		side = "Buy"
@@ -313,18 +324,18 @@ func orderFulfilledNotification(order db.Order, ownerID int64, fulfilledBy strin
 	return notify.Notification{
 		Event:  notify.EventOrderFulfilled,
 		UserID: ownerID,
-		Title:  fmt.Sprintf("Order #%d fulfilled: %s x %s", order.InternalIdCounter, commaInt(order.Quantity), order.TypeName),
+		Title:  fmt.Sprintf("Order #%d %s: %s x %s", order.InternalIdCounter, verb, qty, order.TypeName),
 		URL:    siteURL("/user-orders"),
-		Description: fmt.Sprintf("**%s** marked your %s order for **%s** fulfilled. Check what you received, then confirm or deny it on My Orders.",
-			fulfilledBy, strings.ToLower(side), order.TypeName),
+		Description: fmt.Sprintf("**%s** marked your %s order for **%s** %s. Check what you received, then confirm or deny it on My Orders.",
+			fulfilledBy, strings.ToLower(side), order.TypeName, verb),
 		Color:        notify.ColorPending,
 		ThumbnailURL: fmt.Sprintf("https://images.evetech.net/types/%d/icon?size=64", order.TypeId),
 		Fields: []notify.Field{
 			{Name: "Item", Value: order.TypeName, Inline: true},
 			{Name: "Order type", Value: side, Inline: true},
-			{Name: "Quantity", Value: commaInt(order.Quantity), Inline: true},
+			{Name: "Quantity", Value: qty, Inline: true},
 			{Name: "Price per unit", Value: commaPrice(order.PricePerUnit()) + " ISK", Inline: true},
-			{Name: "Total price", Value: commaPrice(order.Price) + " ISK", Inline: true},
+			{Name: "Total price", Value: total, Inline: true},
 			{Name: "Location", Value: order.Location, Inline: true},
 			{Name: "Contract to", Value: contractTo, Inline: true},
 			{Name: "Fulfilled by", Value: fulfilledBy, Inline: true},

@@ -77,3 +77,87 @@
                    alt="Log in with EVE Online" width="195" height="30">
         </form>
 {{end}}
+
+{{/* fill-order-summary is the order table on the Claim Order and Confirm
+     Order Fulfillment screens; its data is a fillPage. An order partly
+     claimed or fulfilled shows what is left of it in yellow. */}}
+{{define "fill-order-summary"}}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr><th class="num">Order ID</th><th>Item</th><th class="num">Quantity</th><th class="num">Price Per Item</th><th class="num">Price Total</th><th>Location</th><th>Contract To</th></tr>
+            </thead>
+            <tbody>
+                {{with .Order}}
+                <tr>
+                    <td class="num muted">{{.InternalIdCounter}}</td>
+                    <td>{{.TypeName}}</td>
+                    {{if .IsPartlyTaken}}
+                    <td class="num partly-taken">{{commaInt .Remaining}} of {{commaInt .Quantity}}</td>
+                    {{else}}
+                    <td class="num">{{commaInt .Quantity}}</td>
+                    {{end}}
+                    <td class="num">{{commaFloat .PricePerUnit}} <span class="unit">ISK</span></td>
+                    {{if .IsPartlyTaken}}
+                    <td class="num partly-taken">{{commaFloat .RemainingPrice}} of {{commaFloat .Price}} <span class="unit">ISK</span></td>
+                    {{else}}
+                    <td class="num">{{commaFloat .Price}} <span class="unit">ISK</span></td>
+                    {{end}}
+                    <td>{{.Location}}</td>
+                    <td>{{.ContractTo}}</td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+{{end}}
+
+{{/* fill-quantity-field is the "how many units" box of the Claim Order and
+     Confirm Order Fulfillment forms; its data is a fillPage. Orders without
+     partial fills can only be taken whole, so the box is fixed. */}}
+{{define "fill-quantity-field"}}
+        {{if .Error}}<p role="alert" class="form-error">{{.Error}}</p>{{end}}
+        <label for="fill-quantity">Units</label>
+        {{if .Order.AllowPartial}}
+        <input type="text" id="fill-quantity" name="fill-quantity" pattern="\s*[0-9][0-9,]*(\.[0-9]*)?\s*[kKmMbB]?\s*" title="Whole number, e.g. 100, 1,200 or 1.2k"
+               value="{{if .Quantity}}{{.Quantity}}{{else if .Claimed}}{{commaInt .Claimed}}{{end}}" placeholder="{{commaInt .Available}}">
+        <p class="muted">Minimum {{commaInt .MinUnits}} units ({{printf "%g" .Order.MinFillPct}}% of the order). Leave blank to take all {{commaInt .Available}} available.</p>
+        {{else}}
+        <input type="text" id="fill-quantity" name="fill-quantity" value="{{commaInt .Available}}" readonly>
+        <p class="muted">This order does not allow partial fills, so it must be taken in full.</p>
+        {{end}}
+{{end}}
+
+{{/* partial-fill-fields is the "Allow Partial Fill" switch and minimum fill
+     box of the Create Order and Manage Order forms. Its data is the order
+     being managed, or nothing on Create Order. The minimum is only shown,
+     and only required, while the switch is on. */}}
+{{define "partial-fill-fields"}}
+        <div class="partial-fill">
+            <input type="checkbox" id="order-allow-partial" name="order-allow-partial" value="1" class="switch-input"{{if .}}{{if .AllowPartial}} checked{{end}}{{end}}>
+            <label for="order-allow-partial" class="switch-row">
+                <span class="switch" aria-hidden="true"></span>
+                <span>Allow Partial Fill</span>
+            </label>
+            <div class="collapsible">
+                <label for="order-min-fill-pct">Minimum Fill Requirement (% of the order)</label>
+                <div class="input-suffix">
+                    <input type="text" id="order-min-fill-pct" name="order-min-fill-pct" inputmode="decimal"
+                           pattern="\s*(100(\.0?)?|[0-9]{1,2}(\.[0-9]?)?|\.[0-9])\s*" title="A percentage from 0 to 100 with at most one decimal, e.g. 25 or 12.5"
+                           placeholder="e.g. 25 or 12.5" value="{{if .}}{{if .AllowPartial}}{{printf "%g" .MinFillPct}}{{end}}{{end}}">
+                    <span class="unit" aria-hidden="true">%</span>
+                </div>
+                <p class="muted">The smallest share of the order one pilot may claim or fulfill, as a percentage, not a number of units. Don't type the % sign.</p>
+            </div>
+        </div>
+        <script>
+        (function () {
+            const toggle = document.getElementById("order-allow-partial");
+            const pct = document.getElementById("order-min-fill-pct");
+            function update() { pct.required = toggle.checked; }
+            toggle.addEventListener("change", update);
+            update();
+        })();
+        </script>
+{{end}}
+

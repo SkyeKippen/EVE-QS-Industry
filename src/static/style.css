@@ -286,6 +286,11 @@ tbody tr:last-child td { border-bottom: none; }
 
 th.num, td.num { text-align: right; }
 
+/* Quantity and total of an order partly claimed or fulfilled, shown as
+   "remaining of quantity" */
+td.partly-taken { color: var(--pending); }
+td.partly-taken .unit { color: inherit; }
+
 .unit {
     color: var(--muted);
     font-size: 12px;
@@ -324,6 +329,12 @@ td.empty {
     background: transparent;
     border: 1px solid currentColor;
 }
+
+.badge + .badge { margin-left: 4px; }
+
+/* One fulfillment or claim per line in a My Orders action cell */
+.fill-row { align-items: center; }
+.fill-row + .fill-row { margin-top: 4px; }
 
 .badge-done { color: var(--good); }
 .badge-pending { color: var(--pending); }
@@ -399,6 +410,21 @@ td.empty {
 }
 
 .collapsible { display: none; }
+
+/* Allow Partial Fill switch on the order forms; .form label would otherwise
+   make its label a block. */
+.form .partial-fill { margin-top: 16px; }
+.form .partial-fill .switch-row { display: inline-flex; margin: 0 0 4px; }
+
+/* A text box with a unit after it, such as the minimum fill % */
+.input-suffix {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.input-suffix .unit { font-size: 14px; }
+
+.form-error { color: var(--bad); }
 .switch-input:checked ~ .collapsible { display: block; }
 
 /* Buttons */
