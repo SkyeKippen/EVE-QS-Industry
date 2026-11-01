@@ -14,6 +14,7 @@ func partialOrder() db.Order {
 		InternalIdCounter: 9, TypeName: "Tritanium", IsBuyOrder: true,
 		Quantity: 1000, Price: 5000, Location: "Jita", CreatedBy: "Owner",
 		AllowPartial: true, MinFillPct: 25,
+		AllowClaiming: true, ClaimExpiryHours: 24,
 		Fills: []db.Fill{
 			{Id: 1, OrderId: 9, Character: "Claimer", Quantity: 300, State: db.FillClaimed},
 			{Id: 2, OrderId: 9, Character: "Hauler", Quantity: 250, State: db.FillFulfilled},

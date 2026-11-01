@@ -94,11 +94,19 @@ func showFillError(w http.ResponseWriter, r *http.Request, name string, characte
 // errBadFillQuantity wraps a fill-quantity box that isn't a number.
 var errBadFillQuantity = errors.New("invalid quantity")
 
-func renderFillPage(w http.ResponseWriter, r *http.Request, name string) {
+// renderFillPage shows the claim or fulfill screen named name, unless check
+// (when given) rejects the order.
+func renderFillPage(w http.ResponseWriter, r *http.Request, name string, check func(db.Order) error) {
 	sess, _ := auth.CurrentSession(r)
 	page, ok := loadFillPage(w, r, r.URL.Query().Get("id"), sess.CharacterName)
 	if !ok {
 		return
+	}
+	if check != nil {
+		if err := check(page.Order); err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := tmpl.ExecuteTemplate(w, name, page); err != nil {
@@ -107,11 +115,16 @@ func renderFillPage(w http.ResponseWriter, r *http.Request, name string) {
 }
 
 func renderClaimOrder(w http.ResponseWriter, r *http.Request) {
-	renderFillPage(w, r, "claim_order.html")
+	renderFillPage(w, r, "claim_order.html", func(order db.Order) error {
+		if !order.AllowClaiming {
+			return db.ErrClaimingDisabled
+		}
+		return nil
+	})
 }
 
 func renderFulfillOrder(w http.ResponseWriter, r *http.Request) {
-	renderFillPage(w, r, "fulfill_order.html")
+	renderFillPage(w, r, "fulfill_order.html", nil)
 }
 
 func handleClaimOrder(w http.ResponseWriter, r *http.Request) {

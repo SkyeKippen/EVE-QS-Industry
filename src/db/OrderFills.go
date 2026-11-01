@@ -12,7 +12,7 @@ import (
 
 // Fill states, stored in industry_order_fills.fill_state.
 const (
-	FillClaimed   = "claimed"   // reserved for 24 hours, see fillActiveSQL
+	FillClaimed   = "claimed"   // reserved until fill_claim_expires_at, see fillActiveSQL
 	FillFulfilled = "fulfilled" // waiting for the order's owner to confirm it
 	FillCompleted = "completed" // confirmed by the owner
 )
@@ -29,8 +29,9 @@ type Fill struct {
 }
 
 // fillActiveSQL is true for fill rows that still count: everything except
-// claims over 24 hours old.
-const fillActiveSQL = `(fill_state <> 'claimed' OR fill_claimed_at > now() - interval '24 hours')`
+// expired claims. A claim's expiry is fixed from the order's
+// ClaimExpiryHours when it is made.
+const fillActiveSQL = `(fill_state <> 'claimed' OR fill_claim_expires_at > now())`
 
 // quantityIn sums the order's fills in state.
 func (o Order) quantityIn(state string) int {
@@ -235,10 +236,18 @@ func withLockedOrder(orderId int, change func(ctx context.Context, tx pgx.Tx, or
 	return tx.Commit(ctx)
 }
 
+// ErrClaimingDisabled is returned when claiming an order whose owner has
+// turned claiming off. It is also an ErrClaimNotAllowed.
+var ErrClaimingDisabled = fmt.Errorf("%w: the owner has turned off claiming for this order", ErrClaimNotAllowed)
+
 // ClaimOrder reserves quantity units of an order (0 for all that is left)
-// for claimer for 24 hours. A pilot holds at most one claim per order.
+// for claimer for the order's ClaimExpiryHours. A pilot holds at most one
+// claim per order.
 func ClaimOrder(orderId int, claimer string, quantity int) error {
 	return withLockedOrder(orderId, func(ctx context.Context, tx pgx.Tx, order Order) error {
+		if !order.AllowClaiming {
+			return ErrClaimingDisabled
+		}
 		if order.ClaimBy(claimer) != nil {
 			return ErrClaimNotAllowed
 		}
@@ -256,9 +265,9 @@ func ClaimOrder(orderId int, claimer string, quantity int) error {
 		}
 		_, err = tx.Exec(ctx,
 			`INSERT INTO meadow_works.industry_order_fills
-				(internal_order_id, fill_character, fill_quantity, fill_state, fill_claimed_at)
-				VALUES ($1, $2, $3, 'claimed', now())`,
-			orderId, claimer, n)
+				(internal_order_id, fill_character, fill_quantity, fill_state, fill_claimed_at, fill_claim_expires_at)
+				VALUES ($1, $2, $3, 'claimed', now(), now() + make_interval(hours => $4::int))`,
+			orderId, claimer, n, order.ClaimExpiryHours)
 		return err
 	})
 }

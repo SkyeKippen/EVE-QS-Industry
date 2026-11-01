@@ -52,7 +52,11 @@
                             </form>
                         {{else if gt .Remaining 0}}
                             <a class="btn btn-secondary btn-sm" href="/fulfill-order?id={{.InternalIdCounter}}">Fulfill Order</a>
+                            {{if .AllowClaiming}}
                             <a class="btn btn-secondary btn-sm" href="/claim-order?id={{.InternalIdCounter}}&amp;side={{$.Side}}">Claim Order</a>
+                            {{else}}
+                            <button type="button" class="btn btn-secondary btn-sm" disabled title="The owner has turned off claiming for this order">Claim Order</button>
+                            {{end}}
                         {{else}}
                             <button type="button" class="btn btn-secondary btn-sm" disabled title="Claimed by {{.ClaimerNames}}">Fulfill Order</button>
                             <button type="button" class="btn btn-secondary btn-sm" disabled title="Claimed by {{.ClaimerNames}}">Claim Order</button>

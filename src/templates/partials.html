@@ -161,3 +161,36 @@
         </script>
 {{end}}
 
+{{/* claiming-fields is the "Allow Claiming" switch and claim expiry box of
+     the Create Order and Manage Order forms. Its data is the order being
+     managed, or nothing on Create Order, where claiming starts on with the
+     default 24 hours. The expiry is only shown, and only required, while the
+     switch is on. */}}
+{{define "claiming-fields"}}
+        <div class="partial-fill">
+            <input type="checkbox" id="order-allow-claiming" name="order-allow-claiming" value="1" class="switch-input"{{if .}}{{if .AllowClaiming}} checked{{end}}{{else}} checked{{end}}>
+            <label for="order-allow-claiming" class="switch-row">
+                <span class="switch" aria-hidden="true"></span>
+                <span>Allow Claiming</span>
+            </label>
+            <div class="collapsible">
+                <label for="order-claim-expiry-hours">Claim Expiry Time (hours)</label>
+                <div class="input-suffix">
+                    <input type="number" id="order-claim-expiry-hours" name="order-claim-expiry-hours" min="1" max="2147483647" step="1" inputmode="numeric"
+                           title="A whole number of hours, 1 or more" value="{{if .}}{{.ClaimExpiryHours}}{{else}}24{{end}}">
+                    <span class="unit" aria-hidden="true">h</span>
+                </div>
+                <p class="muted">Claims on this order are released automatically after this many hours.</p>
+            </div>
+        </div>
+        <script>
+        (function () {
+            const toggle = document.getElementById("order-allow-claiming");
+            const hours = document.getElementById("order-claim-expiry-hours");
+            function update() { hours.required = toggle.checked; hours.disabled = !toggle.checked; }
+            toggle.addEventListener("change", update);
+            update();
+        })();
+        </script>
+{{end}}
+

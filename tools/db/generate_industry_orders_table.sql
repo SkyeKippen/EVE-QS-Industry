@@ -19,7 +19,10 @@ create table if not exists industry_orders (
     order_claimed_by text,
     order_claimed_at timestamptz,
     order_allow_partial bool not null default false,
-    order_min_fill_pct numeric(4,1) check (order_min_fill_pct between 0 and 100)
+    order_min_fill_pct numeric(4,1) check (order_min_fill_pct between 0 and 100),
+    -- See migrate_add_order_claim_settings.sql.
+    order_allow_claiming bool not null default true,
+    order_claim_expiry_hours int not null default 24 check (order_claim_expiry_hours >= 1)
 );
 
 -- Each claim and fulfillment of part (or all) of an order. See
@@ -32,6 +35,7 @@ create table if not exists industry_order_fills (
     fill_quantity bigint not null check (fill_quantity > 0),
     fill_state text not null check (fill_state in ('claimed', 'fulfilled', 'completed')),
     fill_claimed_at timestamptz,
+    fill_claim_expires_at timestamptz,
     fill_fulfilled_at timestamptz,
     fill_completed_at timestamptz
 );

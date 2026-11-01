@@ -43,6 +43,10 @@ type Order struct {
 	// partial fills have a MinFillPct of 100.
 	AllowPartial bool    `json:"allowPartial"`
 	MinFillPct   float64 `json:"minFillPct"`
+	// AllowClaiming lets pilots claim the order; ClaimExpiryHours (1 or
+	// more) is how long each claim lasts.
+	AllowClaiming    bool `json:"allowClaiming"`
+	ClaimExpiryHours int  `json:"claimExpiryHours"`
 	// Fills are the order's active claims, fulfillments waiting for
 	// approval and confirmed fulfillments. Expired claims are left out.
 	Fills []Fill `json:"fills"`
@@ -62,7 +66,12 @@ func (o Order) PricePerUnit() float64 {
 // loaded separately by loadFills.
 const orderColumns = `internal_order_id, order_type_id, order_is_buy_order, order_quantity, order_price,
 	order_location, COALESCE(order_contract_to, ''), order_created_by,
-	order_allow_partial, COALESCE(order_min_fill_pct, 100)::float8`
+	order_allow_partial, COALESCE(order_min_fill_pct, 100)::float8,
+	order_allow_claiming, order_claim_expiry_hours`
+
+// DefaultClaimExpiryHours is how long claims last unless the order's owner
+// picks otherwise.
+const DefaultClaimExpiryHours = 24
 
 // openOrderSQL is true for orders not yet entirely fulfilled: some of them
 // is still unclaimed, claimed, or never fulfilled.
@@ -77,7 +86,7 @@ type rowScanner interface {
 
 func scanOrder(row rowScanner) (Order, error) {
 	var order Order
-	err := row.Scan(&order.InternalIdCounter, &order.TypeId, &order.IsBuyOrder, &order.Quantity, &order.Price, &order.Location, &order.ContractTo, &order.CreatedBy, &order.AllowPartial, &order.MinFillPct)
+	err := row.Scan(&order.InternalIdCounter, &order.TypeId, &order.IsBuyOrder, &order.Quantity, &order.Price, &order.Location, &order.ContractTo, &order.CreatedBy, &order.AllowPartial, &order.MinFillPct, &order.AllowClaiming, &order.ClaimExpiryHours)
 	if err != nil {
 		return Order{}, err
 	}
@@ -92,8 +101,12 @@ var (
 )
 
 // ProcessOrderCreation saves a new order. minFillPct is only stored for
-// orders that allow partial fills.
-func ProcessOrderCreation(orderItem string, orderIsBuyOrder bool, orderQuantity int64, orderPrice float64, orderLocation string, orderContractTo string, orderCreatedBy string, allowPartial bool, minFillPct float64) (int, error) {
+// orders that allow partial fills. A claimExpiryHours of 0 means
+// DefaultClaimExpiryHours.
+func ProcessOrderCreation(orderItem string, orderIsBuyOrder bool, orderQuantity int64, orderPrice float64, orderLocation string, orderContractTo string, orderCreatedBy string, allowPartial bool, minFillPct float64, allowClaiming bool, claimExpiryHours int) (int, error) {
+	if claimExpiryHours == 0 {
+		claimExpiryHours = DefaultClaimExpiryHours
+	}
 
 	orderTypeId, err := mapNameToId(orderItem)
 	if orderTypeId == 0 {
@@ -123,10 +136,10 @@ func ProcessOrderCreation(orderItem string, orderIsBuyOrder bool, orderQuantity 
 
 	_, err = conn.Exec(context.Background(),
 		`INSERT INTO meadow_works.industry_orders
-		(internal_order_id, order_type_id, order_is_buy_order, order_quantity, order_price, order_location, order_contract_to, order_created_by, order_fulfilled, order_denied, order_allow_partial, order_min_fill_pct)
-    	VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), $8, false, false, $9, $10)
+		(internal_order_id, order_type_id, order_is_buy_order, order_quantity, order_price, order_location, order_contract_to, order_created_by, order_fulfilled, order_denied, order_allow_partial, order_min_fill_pct, order_allow_claiming, order_claim_expiry_hours)
+    	VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), $8, false, false, $9, $10, $11, $12)
     	ON CONFLICT DO NOTHING`,
-		internalIdCounter, orderTypeId, orderIsBuyOrder, orderQuantity, orderPrice, orderLocation, orderContractTo, orderCreatedBy, allowPartial, storedMinFillPct(allowPartial, minFillPct))
+		internalIdCounter, orderTypeId, orderIsBuyOrder, orderQuantity, orderPrice, orderLocation, orderContractTo, orderCreatedBy, allowPartial, storedMinFillPct(allowPartial, minFillPct), allowClaiming, claimExpiryHours)
 	if err != nil {
 		log.Println("Encountered Error Inserting order into DB:", err)
 		return 0, err
@@ -474,9 +487,11 @@ func withEditableOrder(orderId int, owner string, change func(ctx context.Contex
 	return err
 }
 
-func ProcessOrderModification(sess *auth.Session, internalIdCounter int, orderQuantity int64, orderPrice float64, orderLocation string, orderContractTo string, allowPartial bool, minFillPct float64) error {
+// ProcessOrderModification saves changes to an order. A claimExpiryHours
+// of 0 keeps the order's current expiry.
+func ProcessOrderModification(sess *auth.Session, internalIdCounter int, orderQuantity int64, orderPrice float64, orderLocation string, orderContractTo string, allowPartial bool, minFillPct float64, allowClaiming bool, claimExpiryHours int) error {
 	log.Println("Updating Order ID:", internalIdCounter)
-	log.Println("With values (QTY, PRICE, LOC, CONTRACT_TO, PARTIAL, MIN%):", orderQuantity, orderPrice, orderLocation, orderContractTo, allowPartial, minFillPct)
+	log.Println("With values (QTY, PRICE, LOC, CONTRACT_TO, PARTIAL, MIN%, CLAIMING, EXPIRY):", orderQuantity, orderPrice, orderLocation, orderContractTo, allowPartial, minFillPct, allowClaiming, claimExpiryHours)
 
 	err := withEditableOrder(internalIdCounter, sess.CharacterName, func(ctx context.Context, tx pgx.Tx, order Order) error {
 		// Lowering the quantity to what has been fulfilled is how an
@@ -491,9 +506,11 @@ func ProcessOrderModification(sess *auth.Session, internalIdCounter int, orderQu
 			order_location = $4,
 			order_contract_to = NULLIF($5, ''),
 			order_allow_partial = $6,
-			order_min_fill_pct = $7
+			order_min_fill_pct = $7,
+			order_allow_claiming = $8,
+			order_claim_expiry_hours = COALESCE(NULLIF($9::int, 0), order_claim_expiry_hours)
 			WHERE internal_order_id = $1`,
-			internalIdCounter, orderQuantity, orderPrice, orderLocation, orderContractTo, allowPartial, storedMinFillPct(allowPartial, minFillPct))
+			internalIdCounter, orderQuantity, orderPrice, orderLocation, orderContractTo, allowPartial, storedMinFillPct(allowPartial, minFillPct), allowClaiming, claimExpiryHours)
 		return err
 	})
 	if err != nil {

@@ -434,6 +434,11 @@ func renderOrderCreation(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	allowClaiming, claimExpiryHours, err := claimingFromForm(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	orderLocation := strings.TrimSpace(r.PostFormValue("order-location"))
 	// Sell orders have no Contract To; the form hides it.
 	orderContractTo := ""
@@ -465,7 +470,7 @@ func renderOrderCreation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	orderId, err := db.ProcessOrderCreation(orderItem, orderIsBuyOrder, orderQuantity, orderPrice, orderLocation, orderContractTo, sess.CharacterName, allowPartial, minFillPct)
+	orderId, err := db.ProcessOrderCreation(orderItem, orderIsBuyOrder, orderQuantity, orderPrice, orderLocation, orderContractTo, sess.CharacterName, allowPartial, minFillPct, allowClaiming, claimExpiryHours)
 	if err != nil {
 		log.Println("Handling error in order creation process:", err)
 		suggestions, sugErr := db.SuggestItemNames(orderItem, 5)
@@ -582,6 +587,41 @@ func partialFillFromForm(r *http.Request) (bool, float64, error) {
 	return true, pct, nil
 }
 
+// claimingFromForm reads the "Allow Claiming" switch and claim expiry of the
+// Create Order and Manage Order forms. The expiry is required when claiming
+// is allowed and returned as 0 otherwise.
+func claimingFromForm(r *http.Request) (bool, int, error) {
+	if r.PostFormValue("order-allow-claiming") == "" {
+		return false, 0, nil
+	}
+	hours, err := parseClaimExpiryHours(r.PostFormValue("order-claim-expiry-hours"))
+	if err != nil {
+		return false, 0, fmt.Errorf("claim expiry time: %w", err)
+	}
+	return true, hours, nil
+}
+
+// parseClaimExpiryHours reads a whole number of hours, 1 or more. Commas
+// are allowed. The database stores it as an int, so it tops out a little
+// over 2 billion hours.
+func parseClaimExpiryHours(input string) (int, error) {
+	s := strings.ReplaceAll(strings.TrimSpace(input), ",", "")
+	if s == "" {
+		return 0, errors.New("enter a number of hours")
+	}
+	hours, err := strconv.ParseInt(s, 10, 32)
+	if errors.Is(err, strconv.ErrRange) && !strings.HasPrefix(s, "-") {
+		return 0, fmt.Errorf("cannot be more than %d hours", math.MaxInt32)
+	}
+	if err != nil {
+		return 0, errors.New("must be a whole number of hours")
+	}
+	if hours < 1 {
+		return 0, errors.New("must be at least 1 hour")
+	}
+	return int(hours), nil
+}
+
 func renderSubmitOrderChanges(w http.ResponseWriter, r *http.Request) {
 	err := r.ParseForm()
 	if err != nil {
@@ -630,9 +670,15 @@ func renderSubmitOrderChanges(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Println("Got values from forums as:", orderQuantity, orderPrice, orderLocation, orderContractTo, allowPartial, minFillPct, "by", sess.CharacterName)
+	allowClaiming, claimExpiryHours, err := claimingFromForm(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 
-	err = db.ProcessOrderModification(sess, orderInternalId, orderQuantity, orderPrice, orderLocation, orderContractTo, allowPartial, minFillPct)
+	log.Println("Got values from forums as:", orderQuantity, orderPrice, orderLocation, orderContractTo, allowPartial, minFillPct, allowClaiming, claimExpiryHours, "by", sess.CharacterName)
+
+	err = db.ProcessOrderModification(sess, orderInternalId, orderQuantity, orderPrice, orderLocation, orderContractTo, allowPartial, minFillPct, allowClaiming, claimExpiryHours)
 	if errors.Is(err, db.ErrOrderNotEditable) || errors.Is(err, db.ErrQuantityBelowCompleted) {
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
