@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"html/template"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -38,6 +39,48 @@ func commaFloat(n float64) string {
 // e.g. 8138285000 -> "8,138,285,000" and 4.5 -> "4.50".
 func commaPrice(n float64) string {
 	return strings.TrimSuffix(commaFloat(n), ".00")
+}
+
+// shortUnits are the letters shortNum uses, largest first.
+var shortUnits = []struct {
+	letter string
+	size   int64
+}{
+	{"T", 1_000_000_000_000},
+	{"B", 1_000_000_000},
+	{"M", 1_000_000},
+	{"K", 1_000},
+}
+
+// shortNum abbreviates a number to one decimal with a K, M, B or T suffix,
+// always rounding down so a value is never shown as more than it is,
+// e.g. 5000000 -> "5.0M" and 1999999 -> "1.9M". Values under 1,000 keep
+// no letter and drop a ".0", e.g. 950 -> "950" and 4.56 -> "4.5".
+func shortNum(n float64) string {
+	sign := ""
+	if n < 0 {
+		sign = "-"
+		n = -n
+	}
+	// Whole cents keep the maths in integers, so 4.3 stays 4.3 rather
+	// than becoming 4.2999... and rounding down to 4.2.
+	cents := int64(math.Round(n * 100))
+	for _, u := range shortUnits {
+		if cents >= u.size*100 {
+			tenths := cents / (u.size * 10)
+			return fmt.Sprintf("%s%s.%d%s", sign, addCommas(strconv.FormatInt(tenths/10, 10)), tenths%10, u.letter)
+		}
+	}
+	tenths := cents / 10
+	if tenths%10 == 0 {
+		return fmt.Sprintf("%s%d", sign, tenths/10)
+	}
+	return fmt.Sprintf("%s%d.%d", sign, tenths/10, tenths%10)
+}
+
+// shortInt is shortNum for whole numbers such as quantities.
+func shortInt(n int) string {
+	return shortNum(float64(n))
 }
 
 func addCommas(s string) string {
@@ -76,6 +119,8 @@ var tmpl = template.Must(
 		"commaInt":   commaInt,
 		"commaFloat": commaFloat,
 		"commaPrice": commaPrice,
+		"shortNum":   shortNum,
+		"shortInt":   shortInt,
 		"static":     static,
 	}).ParseGlob("src/templates/*.html"),
 )

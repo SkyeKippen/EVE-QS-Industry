@@ -99,3 +99,24 @@ func TestParseQuantity(t *testing.T) {
 		}
 	}
 }
+
+func TestShortNum(t *testing.T) {
+	cases := map[float64]string{
+		5_000_000:             "5.0M",
+		1_999_999:             "1.9M",
+		4_300_000:             "4.3M",
+		1_000:                 "1.0K",
+		999:                   "999",
+		4.56:                  "4.5",
+		0:                     "0",
+		8_138_285_000:         "8.1B",
+		2_500_000_000_000:     "2.5T",
+		1_234_500_000_000_000: "1,234.5T",
+		999_999.99:            "999.9K",
+	}
+	for in, want := range cases {
+		if got := shortNum(in); got != want {
+			t.Errorf("shortNum(%v) = %q; want %q", in, got, want)
+		}
+	}
+}

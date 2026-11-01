@@ -17,10 +17,12 @@
             return text.replace(/,/g, "").replace(/\s+/g, " ").trim().toLowerCase();
         }
 
-        // Cell text is read once; the table does not change after load.
+        // Cell text is read once; the table does not change after load. A
+        // cell's title (the full value behind an abbreviated one like 5.0M)
+        // is matched too, so typing 5000000 still finds it.
         const cellText = rows.map(function (row) {
             return Array.from(row.cells).map(function (cell) {
-                return normalize(cell.textContent);
+                return normalize(cell.textContent + (cell.title ? " " + cell.title : ""));
             });
         });
 

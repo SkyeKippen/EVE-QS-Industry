@@ -27,9 +27,9 @@
                 <tr>
                     <td class="num muted">{{.InternalIdCounter}}</td>
                     <td>{{.TypeName}}</td>
-                    <td class="num">{{commaInt .Quantity}}</td>
-                    <td class="num">{{commaFloat .PricePerUnit}} <span class="unit">ISK</span></td>
-                    <td class="num">{{commaFloat .Price}} <span class="unit">ISK</span></td>
+                    <td class="num" title="{{commaInt .Quantity}}">{{shortInt .Quantity}}</td>
+                    <td class="num" title="{{commaFloat .PricePerUnit}} ISK">{{shortNum .PricePerUnit}} <span class="unit">ISK</span></td>
+                    <td class="num" title="{{commaFloat .Price}} ISK">{{shortNum .Price}} <span class="unit">ISK</span></td>
                     <td>{{.Location}}</td>
                     <td>{{.ContractTo}}</td>
                     <td>{{.CreatedBy}}</td>
