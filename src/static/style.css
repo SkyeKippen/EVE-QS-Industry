@@ -280,6 +280,10 @@ th, td {
 thead th {
     position: sticky;
     top: 0;
+    /* Above the rows scrolling under it: cells with positioned content (the
+       ME/TE bars) would otherwise paint over the heading, since the later
+       of two overlapping positioned elements is drawn on top. */
+    z-index: 2;
     background: var(--surface);
     color: var(--ink);
     font-size: 12px;
