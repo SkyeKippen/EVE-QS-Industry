@@ -1,0 +1,36 @@
+# Notes
+
+Short notes on concepts, decisions and how the pieces connect.
+
+## Table filtering and sorting (`src/static/table-filter.js`)
+
+- **Where it runs:** in the browser, after the page loads. The Go server sends the
+  full table already sorted alphabetically; the script only hides and reorders
+  rows that are already there. No request goes back to the server.
+- **Who uses it:** any `<table data-table-filter>` (Blueprints, Order Board).
+  Adding `data-table-sort` too turns on clickable headings. Only the Blueprints
+  table has it so far; add the attribute to `order_board.html` to sort orders.
+- **Number columns** are the ones whose `<th>` has class `num`. For those, the
+  script reads each cell back into a number once (`cellNumber`): it prefers the
+  cell's `title` (the full value behind "5.0M"), drops commas, and treats "Inf"
+  (an original blueprint's unlimited runs) as infinity.
+- **Filters:** plain text means "the cell contains this". In number columns a box
+  may also hold `>`, `>=`, `<`, `<=` or `=` and a number, with an optional K/M/B/T
+  suffix, e.g. `>600` or `<1.5m`. A lone operator filters nothing, so the table
+  doesn't go empty while you type.
+- **Sorting:** click once for ascending, twice for descending, a third time for
+  the server's order. Ties keep the server's order (JavaScript's sort is stable),
+  so sorting by Owner still lists each owner's blueprints alphabetically. Cells
+  with no number sort last. The heading shows the state through `aria-sort`,
+  which screen readers announce and the CSS uses to draw the arrow.
+
+### Decisions
+
+- **Sort in the browser, not on the server.** The alternative was a `?sort=`
+  query parameter and `ORDER BY` in SQL. Rejected because the whole table is
+  already on the page and the filters are client-side too: a reload per click
+  would lose what's typed in the filter boxes.
+- **Headings are `<button>`s** rather than click handlers on `<th>`, so they
+  can be reached with Tab and pressed with Enter or Space.
+- **Infinity for "Inf"** so originals sort above every copy and pass `>600`.
+  If that turns out unwanted, change the `Infinity` in `cellNumber`.

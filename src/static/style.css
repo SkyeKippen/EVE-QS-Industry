@@ -573,6 +573,29 @@ input[type="number"]:focus {
     header.banner nav a { padding: 4px 8px; }
 }
 
+/* Clickable column headings on tables marked data-table-sort. The button
+   looks like the plain heading text; an arrow shows the sorted column. */
+thead th .sort-button {
+    all: inherit;
+    display: inline;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+}
+
+thead th .sort-button:hover { text-decoration: underline; }
+thead th .sort-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+thead th .sort-button::after {
+    content: "\2195";      /* up-down arrow: sortable, not sorted */
+    margin-left: 4px;
+    opacity: 0.35;
+}
+
+thead th[aria-sort="ascending"] .sort-button::after { content: "\25B2"; opacity: 1; }
+thead th[aria-sort="descending"] .sort-button::after { content: "\25BC"; opacity: 1; }
+
 /* Filter boxes under the order board column headings */
 thead tr.filter-row th {
     padding: 6px 12px 8px;
