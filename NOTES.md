@@ -16,8 +16,8 @@ Short notes on concepts, decisions and how the pieces connect.
   (an original blueprint's unlimited runs) as infinity.
 - **Filters:** plain text means "the cell contains this". In number columns a box
   may also hold `>`, `>=`, `<`, `<=` or `=` and a number, with an optional K/M/B/T
-  suffix, e.g. `>600` or `<1.5m`. A lone operator filters nothing, so the table
-  doesn't go empty while you type.
+  suffix, e.g. `>600` or `<1.5m`. Rows showing "Inf" never match one. A lone
+  operator filters nothing, so the table doesn't go empty while you type.
 - **Sorting:** click once for ascending, twice for descending, a third time for
   the server's order. Ties keep the server's order (JavaScript's sort is stable),
   so sorting by Owner still lists each owner's blueprints alphabetically. Cells
@@ -32,5 +32,6 @@ Short notes on concepts, decisions and how the pieces connect.
   would lose what's typed in the filter boxes.
 - **Headings are `<button>`s** rather than click handlers on `<th>`, so they
   can be reached with Tab and pressed with Enter or Space.
-- **Infinity for "Inf"** so originals sort above every copy and pass `>600`.
-  If that turns out unwanted, change the `Infinity` in `cellNumber`.
+- **Infinity for "Inf"** so originals sort above every copy. Comparison filters
+  (`>600` etc.) leave "Inf" rows out on purpose (Skye's choice, 2026-12-12):
+  they're meant for finding copies. The `isFinite` check in `apply` does this.

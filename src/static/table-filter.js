@@ -26,7 +26,8 @@
         // The number a cell stands for. The title holds the full value behind
         // an abbreviated one (5.0M), so it is read first. "Inf" (an original
         // blueprint's unlimited runs) counts as infinity, so it sorts above
-        // every copy and passes ">600". Cells with no number give NaN.
+        // every copy; comparison filters leave it out. Cells with no number
+        // give NaN.
         function cellNumber(cell) {
             const text = (cell.title || cell.textContent).replace(/,/g, "");
             if (/\binf\b/i.test(text)) return Infinity;
@@ -122,7 +123,12 @@
             let shown = 0;
             rows.forEach(function (row, i) {
                 const match = terms.every(function (term) {
-                    if (term.op) return compare[term.op](cellNum[i][term.col], term.value);
+                    // "Inf" (an original's unlimited runs) never passes a
+                    // comparison, so ">600" lists only copies.
+                    if (term.op) {
+                        const n = cellNum[i][term.col];
+                        return isFinite(n) && compare[term.op](n, term.value);
+                    }
                     const cell = cellText[i][term.col] || "";
                     if (term.exact) return cell.replace(/%/g, "").trim() === term.text;
                     return cell.includes(term.text);
