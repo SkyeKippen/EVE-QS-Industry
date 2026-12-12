@@ -24,6 +24,12 @@ Short notes on concepts, decisions and how the pieces connect.
   with no number sort last. The heading shows the state through `aria-sort`,
   which screen readers announce and the CSS uses to draw the arrow.
 
+- **Pinned headings:** `position: sticky` pins an element to the nearest box
+  that scrolls. `.table-wrap` has `overflow`, which makes it that box, so the
+  headings used to pin to a box that never scrolled (they looked unpinned).
+  `.table-wrap-sticky` gives the box a height limit so it scrolls itself;
+  `fit()` in the script sizes it to end at the bottom of the window.
+
 ### Decisions
 
 - **Sort in the browser, not on the server.** The alternative was a `?sort=`
@@ -35,3 +41,7 @@ Short notes on concepts, decisions and how the pieces connect.
 - **Infinity for "Inf"** so originals sort above every copy. Comparison filters
   (`>600` etc.) leave "Inf" rows out on purpose (Skye's choice, 2026-12-12):
   they're meant for finding copies. The `isFinite` check in `apply` does this.
+- **Scroll box, not page scroll, for pinned headings** (2026-12-12). The other
+  option was `overflow-x: clip` so headings pin to the page itself. Rejected for
+  now because wide tables (Corporation view, small laptops) would lose columns
+  off the right edge with no way to scroll to them.

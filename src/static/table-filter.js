@@ -85,6 +85,20 @@
         pin();
         window.addEventListener("resize", pin);
 
+        // A .table-wrap-sticky box scrolls inside itself (see style.css).
+        // Make it end at the bottom of the window, so the whole table, its
+        // sideways scrollbar included, is on screen without scrolling the
+        // page. Never shorter than 320px, so short windows still see rows.
+        const wrap = table.closest(".table-wrap-sticky");
+        function fit() {
+            const top = wrap.getBoundingClientRect().top + window.scrollY;
+            wrap.style.maxHeight = Math.max(320, window.innerHeight - top - 16) + "px";
+        }
+        if (wrap) {
+            fit();
+            window.addEventListener("resize", fit);
+        }
+
         const noMatch = document.createElement("tr");
         noMatch.innerHTML = '<td class="empty">No rows match the filters.</td>';
         noMatch.firstChild.colSpan = headRow.cells.length;

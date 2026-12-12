@@ -253,6 +253,17 @@ header.banner nav a.active {
     margin-bottom: 16px;
 }
 
+/* Tables with filter boxes scroll inside their own box, so the headings and
+   filters stay pinned while the rows move. position: sticky pins to the
+   nearest box that scrolls, and .table-wrap counts as one because of its
+   overflow, so without a height limit it never scrolls and nothing sticks.
+   table-filter.js narrows max-height so the box ends at the bottom of the
+   window; this value is the fallback. */
+.table-wrap.table-wrap-sticky {
+    overflow: auto;
+    max-height: calc(100vh - 32px);
+}
+
 table {
     width: 100%;
     border-collapse: collapse;

@@ -15,7 +15,7 @@
         <span></span>
     </div>
 
-    <div class="table-wrap">
+    <div class="table-wrap table-wrap-sticky">
         <table data-table-filter data-table-sort>
             <thead>
                 <tr><th class="col-item">Item</th><th class="num">Runs</th><th class="num">Quantity</th><th class="num">Total Runs</th><th class="num col-efficiency">Material Efficiency</th><th class="num col-efficiency">Time Efficiency</th>{{if eq .Scope "corp"}}<th>Structure</th><th class="col-container">Container</th>{{else}}<th>Owner</th>{{if eq .Scope "mine"}}<th>Location</th>{{end}}{{end}}{{if eq .Scope "all"}}<th class="col-request"></th>{{end}}</tr>
